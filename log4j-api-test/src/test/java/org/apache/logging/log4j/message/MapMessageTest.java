@@ -17,6 +17,7 @@
 package org.apache.logging.log4j.message;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.Date;
 import java.sql.Time;
 import java.util.Arrays;
@@ -29,6 +30,8 @@ import java.util.Map;
 import com.google.common.base.Strings;
 import org.apache.logging.log4j.util.StringBuilderFormattable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -155,6 +158,47 @@ public class MapMessageTest {
                 "'doubles':[2.0,2.1]," +
                 "'objects':['foo','bar']" +
                 "}}").replace('\'', '"');
+        assertEquals(expectedJson, actualJson);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.NEGATIVE_INFINITY, Double.NaN, Double.POSITIVE_INFINITY})
+    public void testJsonFormatterDoubleNonFiniteSupport(final double number) {
+        final String expectedJson = String.format("{'number':'%s','numbers':['%s']}", number, number)
+                .replace('\'', '"');
+        final String actualJson = new ObjectMapMessage()
+                .with("number", number)
+                .with("numbers", new double[] {number})
+                .getFormattedMessage(new String[] {"JSON"});
+        assertEquals(expectedJson, actualJson);
+    }
+
+    @ParameterizedTest
+    @ValueSource(floats = {Float.NEGATIVE_INFINITY, Float.NaN, Float.POSITIVE_INFINITY})
+    public void testJsonFormatterFloatNonFiniteSupport(final float number) {
+        final String expectedJson = String.format("{'number':'%s','numbers':['%s']}", number, number)
+                .replace('\'', '"');
+        final String actualJson = new ObjectMapMessage()
+                .with("number", number)
+                .with("numbers", new float[] {number})
+                .getFormattedMessage(new String[] {"JSON"});
+        assertEquals(expectedJson, actualJson);
+    }
+
+    @Test
+    public void testJsonFormatterNestedAndOverflowingNonFiniteSupport() {
+        // `BigInteger#doubleValue()` overflows to `Infinity`, exercising the generic `Number` fallback.
+        final BigInteger overflowingNumber = BigInteger.TEN.pow(400);
+        final String expectedJson = ("{" +
+                "'list':['NaN']," +
+                "'objects':['-Infinity']," +
+                "'overflow':'Infinity'" +
+                "}").replace('\'', '"');
+        final String actualJson = new ObjectMapMessage()
+                .with("list", Collections.singletonList(Double.NaN))
+                .with("objects", new Object[] {Float.NEGATIVE_INFINITY})
+                .with("overflow", overflowingNumber)
+                .getFormattedMessage(new String[] {"JSON"});
         assertEquals(expectedJson, actualJson);
     }
 
